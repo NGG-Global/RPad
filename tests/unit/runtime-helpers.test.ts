@@ -4,7 +4,7 @@ import { formatCondition, coalesce, truncateOutput } from '@/runtime/output';
 import { detectSeparator, decodeText, toRName, buildReadCsvCode, previewRows } from '@/runtime/csv';
 import { ExecutionQueue } from '@/runtime/execution-queue';
 import { courseTemplate } from '@/course/template';
-import { searchReference, COURSE_REFERENCE } from '@/course/reference';
+import { searchReference, COURSE_REFERENCE, COURSE_BASE } from '@/course/reference';
 
 describe('package detection', () => {
   it('finds library/require/:: references and ignores base packages and comments', () => {
@@ -65,16 +65,18 @@ describe('execution queue', () => {
 });
 
 describe('course content', () => {
-  it('template follows the course header conventions', () => {
-    const t = courseTemplate({ week: 2, student: 'Dana Levi' });
-    expect(t.startsWith('# R course for beginners\n# Week 2\n# assignment by Dana Levi')).toBe(true);
-    expect(t).toContain('#### CREATE DATA ####');
-    expect(t).toMatch(/# 1\. Generate variables/);
-    expect(t).not.toMatch(/\b\d{9}\b/);
+  it('template follows the header format of the weekly assignments', () => {
+    const t = courseTemplate({ week: 3, student: 'Dana Levi', studentId: '123456789' });
+    expect(t.startsWith('# Foundations of programming for empirical science\n# Week 3\n# assignment by Dana Levi, id 123456789\n')).toBe(true);
+    expect(t).toContain('#### CREATE DATAFRAME ####');
+    expect(t).toMatch(/# 1\. Generate data/);
+    const blank = courseTemplate();
+    expect(blank).toContain('# Week 2\n# assignment by < First Name > < Last Name >, id < 123456789 >');
   });
   it('reference search finds functions and every entry links to the course site', () => {
-    expect(searchReference('filter').map((e) => e.fn)).toContain('filter()');
-    for (const topic of COURSE_REFERENCE) for (const e of topic.entries) expect(e.link).toMatch(/^(week-\d\.html|book\.html#ch\d+)$/);
+    expect(searchReference('filter').map((e) => e.fn)).toContain('filter() / select() / arrange()');
+    for (const topic of COURSE_REFERENCE) for (const e of topic.entries) expect(e.link).toMatch(/^(week-\d\.html|book\.html#(r|code)\d+-\d+|commands\.html)$/);
+    expect(COURSE_BASE).toBe('https://nitzanshahar.github.io/general-code-course-psy-tau/');
   });
 });
 

@@ -308,7 +308,7 @@ export class Workspace {
       id: newId('s'),
       projectId: id,
       name: t(lang === 'python' ? 'defaultPyScriptName' : 'defaultScriptName'),
-      content: opts.template ? (lang === 'python' ? pythonTemplate() : courseTemplate({ week: 1 })) : '',
+      content: opts.template ? (lang === 'python' ? pythonTemplate() : courseTemplate()) : '',
       createdAt: now,
       updatedAt: now,
       order: 0,
@@ -370,7 +370,7 @@ export class Workspace {
       return;
     }
     useAppStore.setState({ workdir: engineWorkdir(s.project, lang) });
-    await this.createScript(t(lang === 'python' ? 'defaultPyScriptName' : 'defaultScriptName'), lang === 'python' ? pythonTemplate() : courseTemplate({ week: 1 }), lang);
+    await this.createScript(t(lang === 'python' ? 'defaultPyScriptName' : 'defaultScriptName'), lang === 'python' ? pythonTemplate() : courseTemplate(), lang);
   }
 
   /**

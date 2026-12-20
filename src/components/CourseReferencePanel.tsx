@@ -71,13 +71,13 @@ function Entry({ e, onInsert, lang, base }: { e: RefEntry; onInsert: (code: stri
           <pre className="console-pre ltr-code rounded bg-surface-2 p-1.5 text-xs">{e.syntax}</pre>
           <div className="text-xs text-ink-3">{t('example')}</div>
           <pre className="console-pre ltr-code rounded bg-surface-2 p-1.5 text-xs">{e.example}</pre>
-          {e.note && <p className="text-xs text-warn">{t('note')}: {e.note}</p>}
+          {e.note && <p className="text-xs text-warn">{t('note')}: <bdi>{e.note}</bdi></p>}
           <div className="flex flex-wrap gap-1 pt-1">
             <button type="button" className="tap inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 text-xs text-accent" onClick={() => { onInsert(e.example); toast('success', t('insertExample'), 1500); }}>
               <FilePlus2 size={14} /> {t('insertExample')}
             </button>
             <a className="tap inline-flex items-center gap-1 rounded-md px-2 text-xs text-ink-2 hover:bg-surface-3" href={base + e.link} target="_blank" rel="noopener noreferrer">
-              <ExternalLink size={14} /> {t('openCourse')} · {t('week')} {e.week}
+              <ExternalLink size={14} /> {t('openCourse')}{e.week ? ` · ${t('week')} ${e.week}` : ''}
             </a>
           </div>
         </div>

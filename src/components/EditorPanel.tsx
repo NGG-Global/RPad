@@ -30,7 +30,7 @@ export function EditorPanel() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [templateOpen, setTemplateOpen] = useState(false);
-  const [tplWeek, setTplWeek] = useState(1);
+  const [tplWeek, setTplWeek] = useState(2);
   const [tplStudent, setTplStudent] = useState('');
   const [tplStudentId, setTplStudentId] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -145,7 +145,7 @@ export function EditorPanel() {
     await workspace.createScript(file.name.replace(/\.([rR]|py)$/, ''), text);
   };
 
-  const templateText = isPy ? pythonTemplate({ week: tplWeek, student: tplStudent, studentId: tplStudentId }) : courseTemplate({ week: tplWeek, student: tplStudent });
+  const templateText = isPy ? pythonTemplate({ week: tplWeek, student: tplStudent, studentId: tplStudentId }) : courseTemplate({ week: tplWeek, student: tplStudent, studentId: tplStudentId });
 
   const busy = runtimeStatus === 'busy' || runtimeStatus === 'installing';
 
@@ -263,14 +263,12 @@ export function EditorPanel() {
           <Field label={t('week')}>
             <input type="number" min={1} max={13} className={inputClass} value={tplWeek} onChange={(e) => setTplWeek(Number(e.target.value) || 1)} />
           </Field>
-          <Field label="Student name (optional)">
+          <Field label={t('studentName')}>
             <input className={clsx(inputClass, 'ltr-code')} value={tplStudent} onChange={(e) => setTplStudent(e.target.value)} placeholder="First Last" />
           </Field>
-          {isPy && (
-            <Field label={t('studentId')}>
-              <input className={clsx(inputClass, 'ltr-code')} inputMode="numeric" value={tplStudentId} onChange={(e) => setTplStudentId(e.target.value)} placeholder="123456789" />
-            </Field>
-          )}
+          <Field label={t('studentId')}>
+            <input className={clsx(inputClass, 'ltr-code')} inputMode="numeric" value={tplStudentId} onChange={(e) => setTplStudentId(e.target.value)} placeholder="123456789" />
+          </Field>
           <pre className="console-pre ltr-code max-h-48 overflow-auto rounded-md border border-line bg-surface-2 p-2 text-xs">{templateText.slice(0, 400)}…</pre>
         </div>
       </Dialog>

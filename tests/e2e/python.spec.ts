@@ -87,6 +87,9 @@ test.describe('Python mode (real Pyodide)', () => {
     await expect(page.getByTestId('runtime-status')).toHaveAttribute('data-lang', 'r');
     await expect(page.getByTestId('runtime-status')).toHaveAttribute('data-status', 'ready', { timeout: 120_000 });
     await expect(panel).toHaveAttribute('data-lang', 'r');
+    await page.getByTestId('reference-search').fill('patchwork');
+    await panel.getByText('patchwork / plot_annotation() / ggsave()').click();
+    await expect(panel.locator('a[href="https://nitzanshahar.github.io/general-code-course-psy-tau/book.html#r6-8"]')).toBeVisible();
     const r = await runConsole(page, '1 + 1');
     await expect(r.getByTestId('exec-output')).toContainText('[1] 2');
   });

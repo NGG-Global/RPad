@@ -238,6 +238,7 @@ export const he = {
   pyMissingModuleHint: 'המודול {mod} אינו מותקן. אם זו ספרייה מ-PyPI שכתובה בפייתון בלבד, ‎%pip install {mod} יתקין אותה.',
   pyColabHint: 'google.colab קיים רק ב-Google Colab. ב-RPad מעלים קבצים דרך חלון הקבצים וקוראים אותם ישירות, למשל pd.read_csv("data.csv").',
   defaultPyScriptName: 'python1',
+  studentName: 'שם (לא חובה)',
   studentId: 'תעודת זהות',
   pyReferenceNote: 'פקודות מתוך רשימת הפקודות של הקורס ומתוך ספר הפייתון. כל דוגמה כוללת את שורות ה-import שלה ורצה כמו שהיא; הקישור פותח את היחידה המתאימה באתר הקורס.',
   pyMissingImportHint: 'השם {name} מוגדר על ידי import שעדיין לא רץ בסשן הפייתון הנוכחי (למשל לאחר טעינה מחדש או הפעלה מחדש).',

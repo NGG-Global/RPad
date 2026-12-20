@@ -1,38 +1,46 @@
-/** Course-style script template following the documented conventions (chapter 11 of the course book). */
-export function courseTemplate(opts: { week?: number; student?: string; assignment?: string } = {}): string {
-  const week = opts.week ?? 1;
+/**
+ * R script template with the header format of the current course site
+ * (nitzanshahar.github.io/general-code-course-psy-tau): the weekly assignments
+ * ask for the course name, the week, the student's name and ID, followed by
+ * #### SECTION #### headings with numbered # comments. The body follows the
+ * published week 2 R solution.
+ */
+export function courseTemplate(opts: { week?: number; student?: string; studentId?: string } = {}): string {
+  const week = opts.week ?? 2;
   const student = opts.student?.trim() || '< First Name > < Last Name >';
-  const assignment = opts.assignment?.trim() || `Week ${week} assignment`;
-  return `# R course for beginners
+  const studentId = opts.studentId?.trim() || '< 123456789 >';
+  return `# Foundations of programming for empirical science
 # Week ${week}
-# assignment by ${student}
-# ${assignment}
+# assignment by ${student}, id ${studentId}
 
-#### CREATE DATA ####
 
-# 1. Generate variables
-subject = c(1, 2, 3, 4, 5, 6)
-gender  = c("male", "male", "female", "female", "female", "male")
-age     = c(15, 29, 31, 28, 20, 35)
+#### CREATE DATAFRAME ####
+
+# 1. Generate data
+subj       = c(1, 2, 3, 4, 5, 6)
+gender     = c("male", "male", "female", "female", "female", "male")
+age        = c(15, 29, 31, 28, 20, 35)
+depression = c(0, 1, 0, 0, 1, 1)
 
 # 2. Combine into a data frame
 df = data.frame(
-  subject = subject,
-  gender  = gender,
-  age     = age
+  subj       = subj,
+  gender     = gender,
+  age        = age,
+  depression = depression
 )
+print(df)
+
 
 #### DESCRIBE DATA ####
 
-# 1. Print the data frame
-print(df)
-
-# 2. Summarise
+# 1. Summary statistics
 summary(df)
+
 
 #### SAVE ####
 
-# 1. Save as CSV
+# 1. Save as CSV (row.names = FALSE: do not save the row numbers as an extra column)
 write.csv(df, "data.csv", row.names = FALSE)
 `;
 }

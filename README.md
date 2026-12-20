@@ -45,7 +45,8 @@ shared, so a file written by one language can be read by the other.
 - Environment panel and data viewer for DataFrames, Series and 2-D arrays, with paging, sorting
   and filtering done in pandas. Files written with `to_csv()` / `savefig()` appear under Files.
 - A Python command reference built from the course site (command list and Python book), with the
-  matching week and a link to each unit. Every example runs in the test suite.
+  matching week and a link to each unit. Every example runs in the test suite. The R reference is
+  built the same way from the R book and covers weeks 2-8.
 - A new-script template follows the course format (title, week, student name and ID).
 - Stop interrupts running Python code (`KeyboardInterrupt`) and keeps all variables.
 - There are no environment snapshots for Python: after a reload, run the script again.
@@ -69,13 +70,14 @@ npm run preview      # serve dist/ with production headers at http://localhost:4
 
 ```bash
 npm run test:unit    # pure TypeScript units (clipboard formats, CSV helpers, queue, course content)
-npm run test:r       # Node integration tests that start the real WebR engine (needs network for
-                     # the dplyr/ggplot2 install test; ~30 s)
+npm run test:r       # Node integration tests that start the real WebR engine: published weekly
+                     # R solutions (tests/fixtures/r), every R reference example (needs network for
+                     # packages: dplyr, ggplot2, patchwork, ggpubr, psych; ~2 min)
 npm run test:py      # Node integration tests that start the real Pyodide engine: published weekly
                      # Python solutions (tests/fixtures/py), every reference example, interrupt
                      # (needs network once for Python packages; cached in node_modules/.cache)
 npm run build && npm run test:e2e   # Playwright: full chain in Chromium, landscape and portrait,
-                     # using the real course assignments (tests/fixtures/week{1,2,3}.R)
+                     # using course assignments (tests/fixtures/week{1,2,3}.R, previous course site)
 ```
 
 The end-to-end suite verifies: editor → WebR → environment → console → data viewer → plots →

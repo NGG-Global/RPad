@@ -37,7 +37,11 @@ npm run test:e2e       # Playwright: full browser chain against `vite preview` +
 - `store/app-store.ts` — zustand UI/session state. `i18n/` — Hebrew default, English.
 - `components/` — React UI. `editor/setup.ts` — CodeMirror 6 with the legacy R stream mode.
 - `gemini/format.ts` — clipboard text formats. Output is always copied verbatim.
-- `course/reference.ts` — R function reference with confirmed course unit mappings only.
+- `course/reference.ts` — R command reference from the same course site (commands.html, the R book
+  units `book.html#rX-Y` with the site's `data-w` weeks, and week pages for commands that appear only
+  in the published solutions). Every example must run: `tests/integration/reference.test.ts`, which
+  also pins each unit's week to the site. `course/template.ts` — R and Python script templates with
+  the assignment header (course name, week, name, ID).
 - `course/py-reference.ts` — Python command reference from the course site
   (https://nitzanshahar.github.io/general-code-course-psy-tau/: commands.html and the Python book;
   weeks are the site's own `data-w` values). Every example must run: `tests/integration-py/reference.test.ts`.
@@ -107,6 +111,7 @@ individually served files).
 ## Testing policy
 
 Prefer tests against the real engine (`tests/integration`, `tests/integration-py`, `tests/e2e`) over
-mocks. Course fixtures in `tests/fixtures/week{1,2,3}.R` and `tests/fixtures/py/week{2..6}.py` mirror
-the published assignments. `week7_book.py` and `week8_book.py` are assembled from the Python book
+mocks. `tests/fixtures/r/week{2..6}.R` and `tests/fixtures/py/week{2..6}.py` are the published
+solutions of the current course site (`tests/integration/course-site.test.ts` runs the R ones in
+sequence). `tests/fixtures/week{1,2,3}.R` come from the previous course site and drive the e2e flows. `week7_book.py` and `week8_book.py` are assembled from the Python book
 (no published solutions for those weeks) and are labelled as such.

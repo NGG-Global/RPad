@@ -238,6 +238,7 @@ export const en = {
   pyMissingModuleHint: 'The module {mod} is not installed. If it is a pure-Python library on PyPI, %pip install {mod} installs it.',
   pyColabHint: 'google.colab exists only in Google Colab. In RPad, upload files through the Files panel and read them directly, for example pd.read_csv("data.csv").',
   defaultPyScriptName: 'python1',
+  studentName: 'Name (optional)',
   studentId: 'ID number',
   pyReferenceNote: 'From the course command list and the Python book. Every example includes its own imports and runs as is; the link opens the matching unit on the course site.',
   pyMissingImportHint: 'The name {name} comes from an import that has not run in this Python session (for example after a reload or a restart).',
