@@ -76,3 +76,26 @@ export function buildReadCsvCode(objectName: string, fileName: string, sep: Sepa
   const encArg = encoding === 'utf-8' ? ', fileEncoding = "UTF-8"' : `, fileEncoding = "${encoding}"`;
   return `${objectName} <- read.csv(${JSON.stringify(fileName)}${sepArg}, header = ${header ? 'TRUE' : 'FALSE'}${encArg})`;
 }
+
+const PY_KEYWORDS = new Set(['False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield']);
+
+/** Make a valid Python variable name from a file name. */
+export function toPyName(fileName: string): string {
+  let base = fileName.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+  if (!base || !/^[A-Za-z_]/.test(base)) base = `df_${base}`;
+  if (PY_KEYWORDS.has(base)) base = `${base}_df`;
+  return base;
+}
+
+export function isPyName(name: string): boolean {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !PY_KEYWORDS.has(name);
+}
+
+/** Build the pandas import code that will actually be executed. */
+export function buildPyReadCsvCode(objectName: string, fileName: string, sep: Separator, header: boolean, encoding: string): string {
+  const args = [JSON.stringify(fileName)];
+  if (sep !== ',') args.push(`sep=${sep === '\t' ? '"\\t"' : JSON.stringify(sep)}`);
+  if (!header) args.push('header=None');
+  if (encoding !== 'utf-8') args.push(`encoding=${JSON.stringify(encoding.toLowerCase())}`);
+  return `import pandas as pd\n${objectName} = pd.read_csv(${args.join(', ')})`;
+}

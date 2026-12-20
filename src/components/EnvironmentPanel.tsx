@@ -9,6 +9,7 @@ import { IconButton, EmptyState } from './ui';
 export function EnvironmentPanel() {
   const { t } = useTranslate();
   const env = useAppStore((s) => s.env);
+  const isPy = useAppStore((s) => s.codeLang === 'python');
   const set = useAppStore((s) => s.set);
   const runtimeStatus = useAppStore((s) => s.runtimeStatus);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -24,7 +25,7 @@ export function EnvironmentPanel() {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {env.length === 0 ? (
-          <EmptyState>{t('noObjects')}</EmptyState>
+          <EmptyState>{t(isPy ? 'pyNoObjects' : 'noObjects')}</EmptyState>
         ) : (
           <ul>
             {env.map((o) => (

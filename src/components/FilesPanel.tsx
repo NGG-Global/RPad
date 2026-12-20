@@ -18,6 +18,8 @@ export function FilesPanel() {
   const { t } = useTranslate();
   const files = useAppStore((s) => s.files);
   const workdir = useAppStore((s) => s.workdir);
+  const codeLang = useAppStore((s) => s.codeLang);
+  const isPy = codeLang === 'python';
   const runtimeStatus = useAppStore((s) => s.runtimeStatus);
   const askConfirm = useAppStore((s) => s.askConfirm);
   const toast = useAppStore((s) => s.toast);
@@ -31,12 +33,13 @@ export function FilesPanel() {
       setPendingCsv({ file, bytes });
       return;
     }
-    if (lower.endsWith('.r')) {
-      await workspace.createScript(file.name.replace(/\.r$/i, ''), new TextDecoder().decode(bytes));
+    // A script of the active language opens in the editor; any other file is copied to the working directory.
+    if ((!isPy && lower.endsWith('.r')) || (isPy && lower.endsWith('.py'))) {
+      await workspace.createScript(file.name.replace(/\.(r|py)$/i, ''), new TextDecoder().decode(bytes));
       return;
     }
     await workspace.uploadFile(file.name, bytes);
-    if (/\.(rdata|rda)$/i.test(lower)) {
+    if (!isPy && /\.(rdata|rda)$/i.test(lower)) {
       workspace.runCode(`load(${JSON.stringify(file.name)})`, 'console');
     } else {
       toast('success', file.name);
@@ -47,16 +50,16 @@ export function FilesPanel() {
     <div className="flex h-full min-h-0 flex-col" data-testid="files-panel">
       <div className="flex items-center gap-1 border-b border-line bg-surface-2 px-2 py-1">
         <FolderOpen size={15} className="text-ink-3" />
-        <span className="min-w-0 truncate font-mono text-[12px] text-ink-2 ltr-code" title={workdir}>{workdir.replace('/home/web_user', '~')}</span>
+        <span className="min-w-0 truncate font-mono text-[12px] text-ink-2 ltr-code" title={workdir}>{workdir.replace(/^\/home\/(web_user|pyodide)/, '~')}</span>
         <div className="ms-auto flex items-center">
           <IconButton label={t('refresh')} onClick={() => void workspace.queue.enqueue('files', () => workspace.refreshFiles())} disabled={runtimeStatus !== 'ready'} className="h-8 w-8 min-h-0 min-w-0"><RefreshCw size={15} /></IconButton>
           <IconButton label={t('uploadFile')} onClick={() => input.current?.click()} disabled={runtimeStatus === 'idle' || runtimeStatus === 'loading'} className="h-8 w-8 min-h-0 min-w-0" data-testid="upload-file"><Upload size={15} /></IconButton>
         </div>
-        <input ref={input} type="file" accept=".csv,.txt,.tsv,.R,.r,.RData,.rda,.rds,text/csv,text/plain" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onPick(f); e.target.value = ''; }} data-testid="file-input" />
+        <input ref={input} type="file" accept={isPy ? '.csv,.txt,.tsv,.py,.json,.xlsx,text/csv,text/plain' : '.csv,.txt,.tsv,.R,.r,.RData,.rda,.rds,text/csv,text/plain'} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onPick(f); e.target.value = ''; }} data-testid="file-input" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {files.length === 0 ? (
-          <EmptyState>{t('noFiles')}</EmptyState>
+          <EmptyState>{t(isPy ? 'pyNoFiles' : 'noFiles')}</EmptyState>
         ) : (
           <ul>
             {files.map((f) => (
@@ -71,7 +74,7 @@ export function FilesPanel() {
           </ul>
         )}
       </div>
-      <div className="border-t border-line px-2 py-1 text-[11px] text-ink-3">{t('exportPlotFromR')}</div>
+      <div className="border-t border-line px-2 py-1 text-[11px] text-ink-3">{t(isPy ? 'pyExportPlot' : 'exportPlotFromR')}</div>
       {pendingCsv && <ImportCsvDialog file={pendingCsv.file} bytes={pendingCsv.bytes} onClose={() => setPendingCsv(null)} />}
     </div>
   );

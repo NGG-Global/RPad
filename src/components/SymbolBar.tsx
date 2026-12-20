@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/app-store';
+import type { CodeLang } from '@/types';
 
 export const SYMBOLS: { label: string; insert: string; cursor?: number }[] = [
   { label: '<-', insert: ' <- ' },
@@ -19,12 +20,37 @@ export const SYMBOLS: { label: string; insert: string; cursor?: number }[] = [
   { label: '~', insert: ' ~ ' },
 ];
 
-/** Compact R symbol toolbar shown above the software keyboard on touch devices. */
-export function SymbolBar({ onInsert, onHide }: { onInsert: (text: string, cursor?: number) => void; onHide: () => void }) {
+/** Python symbols that are awkward to reach on a tablet keyboard (indentation is four spaces). */
+export const PY_SYMBOLS: { label: string; insert: string; cursor?: number }[] = [
+  { label: '=', insert: ' = ' },
+  { label: ':', insert: ':' },
+  { label: '⇥', insert: '    ' },
+  { label: '[', insert: '[]', cursor: 1 },
+  { label: ']', insert: ']' },
+  { label: '(', insert: '()', cursor: 1 },
+  { label: ')', insert: ')' },
+  { label: ',', insert: ', ' },
+  { label: '.', insert: '.' },
+  { label: '==', insert: ' == ' },
+  { label: '"', insert: '""', cursor: 1 },
+  { label: "'", insert: "''", cursor: 1 },
+  { label: '{', insert: '{}', cursor: 1 },
+  { label: '#', insert: '# ' },
+  { label: '&', insert: ' & ' },
+  { label: '|', insert: ' | ' },
+  { label: '**', insert: ' ** ' },
+  { label: 'True', insert: 'True' },
+  { label: 'False', insert: 'False' },
+  { label: 'None', insert: 'None' },
+];
+
+/** Compact symbol toolbar shown above the software keyboard on touch devices. */
+export function SymbolBar({ onInsert, onHide, lang: codeLang = 'r' }: { onInsert: (text: string, cursor?: number) => void; onHide: () => void; lang?: CodeLang }) {
   const lang = useAppStore((s) => s.lang);
+  const symbols = codeLang === 'python' ? PY_SYMBOLS : SYMBOLS;
   return (
-    <div className="flex items-center gap-1 overflow-x-auto border-t border-line bg-surface-2 px-1 py-1 scroll-thin" dir="ltr" role="toolbar" aria-label="R symbols">
-      {SYMBOLS.map((s) => (
+    <div className="flex items-center gap-1 overflow-x-auto border-t border-line bg-surface-2 px-1 py-1 scroll-thin" dir="ltr" role="toolbar" aria-label={codeLang === 'python' ? 'Python symbols' : 'R symbols'}>
+      {symbols.map((s) => (
         <button
           key={s.label}
           type="button"

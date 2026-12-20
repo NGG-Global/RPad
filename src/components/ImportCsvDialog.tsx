@@ -3,19 +3,22 @@ import { clsx } from 'clsx';
 import { Dialog, Button, Field, inputClass } from './ui';
 import { useTranslate } from '@/hooks/useTranslate';
 import { workspace } from '@/runtime/workspace';
-import { detectSeparator, decodeText, previewRows, toRName, buildReadCsvCode, type Separator } from '@/runtime/csv';
+import { detectSeparator, decodeText, previewRows, toRName, toPyName, isPyName, buildReadCsvCode, buildPyReadCsvCode, type Separator } from '@/runtime/csv';
+import { useAppStore } from '@/store/app-store';
 
 export function ImportCsvDialog({ file, bytes, onClose }: { file: File; bytes: Uint8Array; onClose: () => void }) {
   const { t } = useTranslate();
   const decoded = useMemo(() => decodeText(bytes), [bytes]);
   const [sep, setSep] = useState<Separator>(() => detectSeparator(decoded.text.slice(0, 5000)));
   const [header, setHeader] = useState(true);
-  const [name, setName] = useState(() => toRName(file.name));
+  const isPy = useAppStore((s) => s.codeLang === 'python');
+  const [name, setName] = useState(() => (isPy ? toPyName(file.name) : toRName(file.name)));
   const [encoding, setEncoding] = useState<string>(decoded.encoding === 'utf-8' ? 'utf-8' : 'CP1255');
   const rows = useMemo(() => previewRows(decoded.text, sep), [decoded.text, sep]);
   const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, '_');
-  const code = buildReadCsvCode(name, safeName, sep, header, encoding === 'utf-8' ? 'utf-8' : 'CP1255');
-  const validName = /^[A-Za-z.][A-Za-z0-9._]*$/.test(name);
+  const enc = encoding === 'utf-8' ? 'utf-8' : 'CP1255';
+  const code = isPy ? buildPyReadCsvCode(name, safeName, sep, header, enc) : buildReadCsvCode(name, safeName, sep, header, enc);
+  const validName = isPy ? isPyName(name) : /^[A-Za-z.][A-Za-z0-9._]*$/.test(name);
 
   const run = async (withCode: boolean) => {
     await workspace.uploadFile(safeName, bytes);
@@ -37,7 +40,7 @@ export function ImportCsvDialog({ file, bytes, onClose }: { file: File; bytes: U
       }
     >
       <div className="grid gap-3 md:grid-cols-4">
-        <Field label={t('objectName')}>
+        <Field label={t(isPy ? 'pyObjectName' : 'objectName')}>
           <input className={clsx(inputClass, 'ltr-code', !validName && 'border-err')} value={name} onChange={(e) => setName(e.target.value)} data-testid="csv-object-name" />
         </Field>
         <Field label={t('separator')}>
@@ -72,7 +75,7 @@ export function ImportCsvDialog({ file, bytes, onClose }: { file: File; bytes: U
           </tbody>
         </table>
       </div>
-      <div className="mt-3 text-sm text-ink-2">{t('rCodeToRun')}</div>
+      <div className="mt-3 text-sm text-ink-2">{t(isPy ? 'pyCodeToRun' : 'rCodeToRun')}</div>
       <pre className="console-pre ltr-code mt-1 rounded-md border border-line bg-surface-2 p-2 text-xs">{code}</pre>
     </Dialog>
   );

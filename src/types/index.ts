@@ -26,6 +26,8 @@ export interface PlotRecord {
   /** Source: 'canvas' when captured from the webr canvas device, 'file' when read from the VFS (ggsave/png). */
   source: 'canvas' | 'file';
   fileName?: string;
+  /** Language that produced the plot (absent in records from before Python support: R). */
+  lang?: CodeLang;
 }
 
 export interface ExecutionRecord {
@@ -42,6 +44,8 @@ export interface ExecutionRecord {
   changedFiles: string[];
   /** Whether output has been truncated for display. */
   truncated?: boolean;
+  /** Engine that ran the code (absent: R). */
+  lang?: CodeLang;
 }
 
 export interface REnvObject {
@@ -121,6 +125,16 @@ export interface RuntimeInfo {
   canInterrupt: boolean;
 }
 
+export interface PyRuntimeInfo {
+  pyodideVersion: string;
+  pythonVersion: string;
+  crossOriginIsolated: boolean;
+  canInterrupt: boolean;
+}
+
+/** Language of a script, an execution or a plot. Records without it are R. */
+export type CodeLang = 'r' | 'python';
+
 export interface Project {
   id: string;
   name: string;
@@ -128,7 +142,10 @@ export interface Project {
   workdir: string;
   createdAt: number;
   updatedAt: number;
+  /** Active R script. */
   activeScriptId?: string;
+  /** Active Python script. */
+  activePyScriptId?: string;
 }
 
 export interface Script {
@@ -139,6 +156,8 @@ export interface Script {
   createdAt: number;
   updatedAt: number;
   order: number;
+  /** Script language (absent: R). */
+  lang?: CodeLang;
 }
 
 export interface StoredFile {

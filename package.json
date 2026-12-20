@@ -4,18 +4,20 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "postinstall": "node scripts/copy-webr.mjs",
+    "postinstall": "node scripts/copy-webr.mjs && node scripts/copy-pyodide.mjs",
     "webr:copy": "node scripts/copy-webr.mjs",
-    "dev": "npm run webr:copy && vite",
-    "build": "npm run webr:copy && tsc -b && vite build",
+    "engines:copy": "node scripts/copy-webr.mjs && node scripts/copy-pyodide.mjs",
+    "dev": "npm run engines:copy && vite",
+    "build": "npm run engines:copy && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run --project unit",
     "test:unit": "vitest run --project unit",
     "test:r": "vitest run --project r-integration",
+    "test:py": "vitest run --project py-integration",
     "test:e2e": "playwright test",
     "test:all": "vitest run && npm run build && npm run build:pages && playwright test",
-    "build:pages": "npm run webr:copy && tsc -b && BASE_PATH=/RPad/ vite build --outDir dist-pages"
+    "build:pages": "npm run engines:copy && tsc -b && BASE_PATH=/RPad/ vite build --outDir dist-pages"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.3",
@@ -31,6 +33,7 @@
     "codemirror": "^6.0.1",
     "idb": "^8.0.0",
     "lucide-react": "^0.460.0",
+    "pyodide": "0.29.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "webr": "^0.6.0",

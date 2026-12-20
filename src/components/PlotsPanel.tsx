@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, Maximize2, Trash2, X, Eraser } from 'lucide-react';
-import { useAppStore } from '@/store/app-store';
+import { useAppStore, langOf } from '@/store/app-store';
 import { workspace } from '@/runtime/workspace';
 import { useTranslate } from '@/hooks/useTranslate';
 import { IconButton, EmptyState } from './ui';
@@ -27,7 +27,10 @@ export function usePlotActions() {
 
 export function PlotsPanel() {
   const { t } = useTranslate();
-  const plots = useAppStore((s) => s.plots);
+  const allPlots = useAppStore((s) => s.plots);
+  const codeLang = useAppStore((s) => s.codeLang);
+  const isPy = codeLang === 'python';
+  const plots = useMemo(() => allPlots.filter((p) => langOf(p) === codeLang), [allPlots, codeLang]);
   const activePlotId = useAppStore((s) => s.activePlotId);
   const set = useAppStore((s) => s.set);
   const askConfirm = useAppStore((s) => s.askConfirm);
@@ -60,9 +63,9 @@ export function PlotsPanel() {
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-surface-2 p-2" dir="ltr">
         {plot ? (
-          <img src={plot.url} alt="R plot" className="max-h-full max-w-full rounded border border-line bg-white object-contain" data-testid="plot-image" onClick={() => setFullscreen(true)} />
+          <img src={plot.url} alt={isPy ? 'Python plot' : 'R plot'} className="max-h-full max-w-full rounded border border-line bg-white object-contain" data-testid="plot-image" onClick={() => setFullscreen(true)} />
         ) : (
-          <EmptyState>{t('noPlots')}</EmptyState>
+          <EmptyState>{t(isPy ? 'pyNoPlots' : 'noPlots')}</EmptyState>
         )}
       </div>
       {plots.length > 1 && (
@@ -154,7 +157,7 @@ function PlotLightbox({ url, onClose, onPrev, onNext, hasPrev, hasNext, onCopy, 
         </div>
       </div>
       <div ref={ref} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden touch-none" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel} onDoubleClick={reset}>
-        <img src={url} alt="R plot" draggable={false} className="max-h-full max-w-full select-none bg-white" style={{ transform: `translate(${s.x}px, ${s.y}px) scale(${s.scale})`, transformOrigin: 'center' }} />
+        <img src={url} alt="Plot" draggable={false} className="max-h-full max-w-full select-none bg-white" style={{ transform: `translate(${s.x}px, ${s.y}px) scale(${s.scale})`, transformOrigin: 'center' }} />
       </div>
     </div>
   );

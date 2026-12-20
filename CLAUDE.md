@@ -1,17 +1,19 @@
 # RPad — project conventions
 
-RPad is a tablet-first R workspace for the Tel Aviv University introductory R course (psychology).
-Real R runs in the browser through WebR (WebAssembly). Nothing is simulated.
+RPad is a tablet-first R and Python workspace for the Tel Aviv University introductory programming
+course (psychology). Real R runs in the browser through WebR and real Python through Pyodide (both
+WebAssembly). Nothing is simulated. A top-bar switch selects the active language (`codeLang`).
 
 ## Commands
 
 ```bash
-npm install            # also copies the pinned WebR distribution into public/webr
+npm install            # also copies the pinned WebR and Pyodide distributions into public/webr, public/pyodide
 npm run dev            # Vite dev server with COOP/COEP headers (http://localhost:5173)
 npm run build          # typecheck + production build into dist/
 npm run preview        # serve dist/ with production headers (http://localhost:4173)
 npm run test:unit      # vitest, pure TypeScript units (jsdom)
 npm run test:r         # vitest, Node integration tests against the real WebR engine
+npm run test:py        # vitest, Node integration tests against the real Pyodide engine
 npm run build:pages    # GitHub Pages build (BASE_PATH=/RPad/) into dist-pages/
 npm run test:e2e       # Playwright: full browser chain against `vite preview` + Pages build on a header-less server
 ```
@@ -35,7 +37,20 @@ npm run test:e2e       # Playwright: full browser chain against `vite preview` +
 - `store/app-store.ts` — zustand UI/session state. `i18n/` — Hebrew default, English.
 - `components/` — React UI. `editor/setup.ts` — CodeMirror 6 with the legacy R stream mode.
 - `gemini/format.ts` — clipboard text formats. Output is always copied verbatim.
-- `course/reference.ts` — function reference with confirmed course unit mappings only.
+- `course/reference.ts` — R function reference with confirmed course unit mappings only.
+- `course/py-reference.ts` — Python command reference from the course site
+  (https://nitzanshahar.github.io/general-code-course-psy-tau/: commands.html and the Python book;
+  weeks are the site's own `data-w` values). Every example must run: `tests/integration-py/reference.test.ts`.
+- `runtime/python/` — the Python engine:
+  - `version.ts` — pinned constants (no imports; used by the service worker).
+  - `engine.ts` (`PyEngine`) — environment-neutral; Node tests use it directly.
+  - `rpad_helpers.py` — Python side, loaded as module `_rpad`: cell execution, last-expression display,
+    traceback cleaning, `%pip`/magic handling, matplotlib capture, environment, `df_page`, files.
+  - `py-worker.ts` — module worker. `python-service.ts` — main-thread client.
+
+  The workspace keeps one execution queue per language, a per-engine state mirrored into the store
+  fields for the active language, and per-engine file sync maps. Scripts, executions and plots carry
+  `lang` (absent = R).
 
 ## Critical constraints
 
@@ -61,6 +76,13 @@ npm run test:e2e       # Playwright: full browser chain against `vite preview` +
 - All displayed data comes from R (`df_page` helper); the viewer never holds a full copy of large
   data frames. Pages of 200 rows are fetched on demand.
 - Code and console text are LTR inside the RTL Hebrew UI (`.ltr-code`).
+- Pyodide is pinned (`pyodide@0.29.5`, Python 3.13.2) and self-hosted from `public/pyodide`
+  (copied by `scripts/copy-pyodide.mjs`). Python packages come from the version-pinned folder
+  `https://cdn.jsdelivr.net/pyodide/v0.29.5/full/`. seaborn is not in the distribution: the
+  pure-Python wheel is self-hosted in `public/pyodide/wheels` (SHA-256 checked), with PyPI as fallback.
+  `PYODIDE_VERSION` must match `node_modules/pyodide` (unit test).
+- Python has no snapshots. Do not re-run scripts to restore Python state after reload either.
+- Shell commands (`!ls`) are not emulated; the Python helper raises a clear error instead.
 - No accounts, analytics, tracking, or external data collection.
 
 ## Base path and hosts without custom headers
@@ -74,8 +96,9 @@ isolated after the first visit. Never remove that header injection without an al
 ## Offline / PWA
 
 `vite-plugin-pwa` runs in `injectManifest` mode with a custom worker in `src/sw.ts`: app shell
-precached; `/webr/*` and `repo.r-wasm.org` are `CacheFirst`; HEAD probes from WebR's lazy filesystem
-are answered from the cache; offline cache misses under `/webr/` become 404s so R treats optional
+precached; `/webr/*`, `/pyodide/*`, `repo.r-wasm.org`, the pinned Pyodide CDN folder and
+`files.pythonhosted.org` are `CacheFirst`; HEAD probes from WebR's lazy filesystem
+are answered from the cache; offline cache misses under `/webr/` and `/pyodide/` become 404s so R treats optional
 files as missing instead of hanging. The worker claims clients immediately; `startRuntime()` waits
 briefly for it so the first engine download is cached, and `warmRuntimeCache()` then fetches
 `public/webr/warm-list.json` (generated by `scripts/copy-webr.mjs`: lazy FS indexes, fonts, Cairo,
@@ -83,5 +106,7 @@ individually served files).
 
 ## Testing policy
 
-Prefer tests against the real engine (`tests/integration`, `tests/e2e`) over mocks. Course fixtures in
-`tests/fixtures/week{1,2,3}.R` mirror the published assignments and are shared by both suites.
+Prefer tests against the real engine (`tests/integration`, `tests/integration-py`, `tests/e2e`) over
+mocks. Course fixtures in `tests/fixtures/week{1,2,3}.R` and `tests/fixtures/py/week{2..6}.py` mirror
+the published assignments. `week7_book.py` and `week8_book.py` are assembled from the Python book
+(no published solutions for those weeks) and are labelled as such.

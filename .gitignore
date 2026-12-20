@@ -7,3 +7,4 @@ playwright-report
 .DS_Store
 *.local
 dist-pages
+public/pyodide

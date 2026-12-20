@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { EditorView } from '@codemirror/view';
 import { Plus, Play, MoreVertical, Save, Pencil, Trash2, Download, Upload, FileCode2, ChevronsRight } from 'lucide-react';
 import { createEditorState, selectionOrLine, linesFrom, textOfLines, moveCursorToLine, insertText } from '@/editor/setup';
-import { useAppStore } from '@/store/app-store';
+import { useAppStore, langOf } from '@/store/app-store';
 import { workspace } from '@/runtime/workspace';
 import { useTranslate } from '@/hooks/useTranslate';
 import { Button, IconButton, Menu, MenuItem, MenuSeparator, Dialog, Field, inputClass } from './ui';
 import { SymbolBar } from './SymbolBar';
-import { courseTemplate } from '@/course/template';
+import { courseTemplate, pythonTemplate } from '@/course/template';
 import { editorBridge } from '@/editor/bridge';
 import { downloadText } from '@/utils/download';
 import { clsx } from 'clsx';
 
 export function EditorPanel() {
   const { t } = useTranslate();
-  const scripts = useAppStore((s) => s.scripts);
+  const allScripts = useAppStore((s) => s.scripts);
+  const codeLang = useAppStore((s) => s.codeLang);
+  const isPy = codeLang === 'python';
+  const scripts = useMemo(() => allScripts.filter((s) => langOf(s) === codeLang), [allScripts, codeLang]);
   const activeScriptId = useAppStore((s) => s.activeScriptId);
   const dirty = useAppStore((s) => s.scriptDirty);
   const symbolBar = useAppStore((s) => s.symbolBar);
@@ -29,6 +32,7 @@ export function EditorPanel() {
   const [templateOpen, setTemplateOpen] = useState(false);
   const [tplWeek, setTplWeek] = useState(1);
   const [tplStudent, setTplStudent] = useState('');
+  const [tplStudentId, setTplStudentId] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   /** Run-line requests are serialised so rapid keypresses see the advanced cursor. */
   const runChain = useRef<Promise<void>>(Promise.resolve());
@@ -40,7 +44,7 @@ export function EditorPanel() {
     workspace.runCode(code, 'script');
   }, []);
 
-  /** Resolve the expression extent with R's parser, run it, and optionally move the cursor past it. */
+  /** Resolve the statement extent with the engine's own parser (R or Python), run it, and optionally move the cursor past it. */
   const runLineNow = useCallback(
     async (advance: boolean) => {
       const view = viewRef.current;
@@ -77,8 +81,9 @@ export function EditorPanel() {
   const runAll = useCallback(() => {
     const view = viewRef.current;
     if (!view) return;
-    runText(view.state.doc.toString());
-  }, [runText]);
+    const code = view.state.doc.toString();
+    if (code.trim()) workspace.runCode(code, 'script', { runAll: true });
+  }, []);
 
   const save = useCallback(() => {
     const id = activeIdRef.current;
@@ -110,6 +115,8 @@ export function EditorPanel() {
         active.content,
         { runLine: () => void runLine(false), runLineAndAdvance: () => void runLine(true), runAll, save },
         (doc) => workspace.updateScriptContent(id, doc),
+        [],
+        langOf(active),
       ),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,13 +136,16 @@ export function EditorPanel() {
 
   const exportScript = () => {
     if (!active) return;
-    downloadText(active.content, active.name.endsWith('.R') ? active.name : `${active.name}.R`, 'text/x-r;charset=utf-8');
+    if (langOf(active) === 'python') downloadText(active.content, active.name.endsWith('.py') ? active.name : `${active.name}.py`, 'text/x-python;charset=utf-8');
+    else downloadText(active.content, active.name.endsWith('.R') ? active.name : `${active.name}.R`, 'text/x-r;charset=utf-8');
   };
 
   const importScript = async (file: File) => {
     const text = await file.text();
-    await workspace.createScript(file.name.replace(/\.[rR]$/, ''), text);
+    await workspace.createScript(file.name.replace(/\.([rR]|py)$/, ''), text);
   };
+
+  const templateText = isPy ? pythonTemplate({ week: tplWeek, student: tplStudent, studentId: tplStudentId }) : courseTemplate({ week: tplWeek, student: tplStudent });
 
   const busy = runtimeStatus === 'busy' || runtimeStatus === 'installing';
 
@@ -170,8 +180,8 @@ export function EditorPanel() {
             <>
               <MenuItem icon={<Save size={16} />} onClick={() => (close(), save())} hint="Ctrl+S">{t('save')}</MenuItem>
               <MenuItem icon={<Pencil size={16} />} onClick={() => (close(), setRenameValue(active?.name ?? ''), setRenameOpen(true))}>{t('rename')}</MenuItem>
-              <MenuItem icon={<Download size={16} />} onClick={() => (close(), exportScript())}>{t('exportScript')}</MenuItem>
-              <MenuItem icon={<Upload size={16} />} onClick={() => (close(), fileInput.current?.click())}>{t('importScript')}</MenuItem>
+              <MenuItem icon={<Download size={16} />} onClick={() => (close(), exportScript())}>{t(isPy ? 'exportPyScript' : 'exportScript')}</MenuItem>
+              <MenuItem icon={<Upload size={16} />} onClick={() => (close(), fileInput.current?.click())}>{t(isPy ? 'importPyScript' : 'importScript')}</MenuItem>
               <MenuItem icon={<FileCode2 size={16} />} onClick={() => (close(), setTemplateOpen(true))}>{t('template')}</MenuItem>
               <MenuSeparator />
               <MenuItem
@@ -187,7 +197,7 @@ export function EditorPanel() {
             </>
           )}
         </Menu>
-        <input ref={fileInput} type="file" accept=".R,.r,text/plain" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importScript(f); e.target.value = ''; }} />
+        <input ref={fileInput} type="file" accept={isPy ? '.py,text/x-python,text/plain' : '.R,.r,text/plain'} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importScript(f); e.target.value = ''; }} />
       </div>
 
       {/* Run toolbar */}
@@ -208,6 +218,7 @@ export function EditorPanel() {
 
       {symbolBar && (
         <SymbolBar
+          lang={codeLang}
           onInsert={(text, cursor) => viewRef.current && insertText(viewRef.current, text, cursor)}
           onHide={() => void workspace.setSetting('symbolBar', false)}
         />
@@ -240,7 +251,7 @@ export function EditorPanel() {
               variant="primary"
               onClick={async () => {
                 setTemplateOpen(false);
-                await workspace.createScript(`week${tplWeek}`, courseTemplate({ week: tplWeek, student: tplStudent }));
+                await workspace.createScript(`week${tplWeek}`, templateText);
               }}
             >
               {t('newScript')}
@@ -255,7 +266,12 @@ export function EditorPanel() {
           <Field label="Student name (optional)">
             <input className={clsx(inputClass, 'ltr-code')} value={tplStudent} onChange={(e) => setTplStudent(e.target.value)} placeholder="First Last" />
           </Field>
-          <pre className="console-pre ltr-code max-h-48 overflow-auto rounded-md border border-line bg-surface-2 p-2 text-xs">{courseTemplate({ week: tplWeek, student: tplStudent }).slice(0, 400)}…</pre>
+          {isPy && (
+            <Field label={t('studentId')}>
+              <input className={clsx(inputClass, 'ltr-code')} inputMode="numeric" value={tplStudentId} onChange={(e) => setTplStudentId(e.target.value)} placeholder="123456789" />
+            </Field>
+          )}
+          <pre className="console-pre ltr-code max-h-48 overflow-auto rounded-md border border-line bg-surface-2 p-2 text-xs">{templateText.slice(0, 400)}…</pre>
         </div>
       </Dialog>
     </div>

@@ -45,8 +45,10 @@ export function ConfirmDialog() {
 export function SnapshotRestorePrompt() {
   const { t, lang } = useTranslate();
   const snap = useAppStore((s) => s.pendingSnapshotRestore);
+  const codeLang = useAppStore((s) => s.codeLang);
   const set = useAppStore((s) => s.set);
-  if (!snap) return null;
+  // Snapshots hold R objects; the prompt waits until the user is in R.
+  if (!snap || codeLang !== 'r') return null;
   return (
     <div className="flex items-center gap-2 border-b border-line bg-accent-soft px-3 py-1.5 text-sm" data-testid="snapshot-prompt">
       <span className="min-w-0 flex-1 truncate">{t('restoreLastSnapshot', { when: new Date(snap.createdAt).toLocaleString(lang === 'he' ? 'he-IL' : 'en-GB') })}</span>
@@ -61,25 +63,33 @@ export function FirstRunScreen() {
   const status = useAppStore((s) => s.runtimeStatus);
   const progress = useAppStore((s) => s.runtimeProgress);
   const error = useAppStore((s) => s.runtimeError);
-  const firstRunDone = useAppStore((s) => s.firstRunDone);
+  const codeLang = useAppStore((s) => s.codeLang);
+  const isPy = codeLang === 'python';
+  const firstRunDone = useAppStore((s) => (isPy ? s.pyFirstRunDone : s.firstRunDone));
   if (firstRunDone && status !== 'error') return null;
   if (status === 'loading' && firstRunDone) return null;
   const pct = progress?.phase === 'download' && progress.total ? Math.round(((progress.loaded ?? 0) / progress.total) * 100) : null;
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-surface/95 p-4" data-testid="first-run">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-surface/95 p-4" data-testid="first-run" data-lang={codeLang}>
       <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-xl">
-        <h1 className="text-xl font-semibold">{t('firstRunTitle')}</h1>
-        <p className="mt-2 text-sm text-ink-2">{t('firstRunBody')}</p>
-        {status === 'error' && <p className="mt-3 rounded-md bg-err/10 p-2 text-sm text-err">{t('errorEngine', { detail: error ?? '' })}</p>}
+        <h1 className="text-xl font-semibold">{t(isPy ? 'pyFirstRunTitle' : 'firstRunTitle')}</h1>
+        <p className="mt-2 text-sm text-ink-2">{t(isPy ? 'pyFirstRunBody' : 'firstRunBody')}</p>
+        {isPy && <p className="mt-2 text-sm text-ink-2">{t('pyFirstRunNote')}</p>}
+        {status === 'error' && <p className="mt-3 rounded-md bg-err/10 p-2 text-sm text-err">{t(isPy ? 'pyErrorEngine' : 'errorEngine', { detail: error ?? '' })}</p>}
         {status === 'loading' && (
           <div className="mt-4">
             <div className="h-2 overflow-hidden rounded bg-surface-3"><div className="h-full bg-accent transition-all" style={{ width: `${pct ?? 30}%` }} /></div>
-            <div className="mt-1 text-xs text-ink-3">{progress?.phase === 'download' ? t('loadingEngine') : progress?.phase === 'prelude' ? t('preparingEngine') : t('startingEngine')}</div>
+            <div className="mt-1 text-xs text-ink-3">{progress?.phase === 'download' ? t(isPy ? 'pyLoadingEngine' : 'loadingEngine') : progress?.phase === 'prelude' ? t('preparingEngine') : t(isPy ? 'pyStartingEngine' : 'startingEngine')}</div>
           </div>
         )}
         {status !== 'loading' && (
           <Button variant="primary" className="mt-4 w-full" onClick={() => void workspace.startRuntime()} data-testid="first-run-start">
             {status === 'error' ? t('retry') : t('firstRunStart')}
+          </Button>
+        )}
+        {isPy && status !== 'loading' && (
+          <Button className="mt-2 w-full" onClick={() => void workspace.setCodeLang('r')} data-testid="first-run-back-to-r">
+            {t('switchToR')}
           </Button>
         )}
       </div>

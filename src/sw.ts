@@ -5,10 +5,13 @@
  * - Precaches the app shell (manifest injected at build time).
  * - Caches the self-hosted WebR runtime (<base>/webr/*) and R binary packages
  *   from repo.r-wasm.org on first use (CacheFirst).
+ * - Caches the self-hosted Pyodide runtime (<base>/pyodide/*), the Python
+ *   packages of the pinned Pyodide release (jsDelivr, version-pinned folder)
+ *   and wheels from files.pythonhosted.org (immutable URLs) the same way.
  * - Answers HEAD requests for cached runtime files from the cache: WebR's lazy
  *   virtual filesystem probes files with HEAD before reading them, and those
  *   probes would otherwise fail offline and stall startup.
- * - Turns an offline cache miss under /webr/ into a 404 so R sees "no such
+ * - Turns an offline cache miss under /webr/ or /pyodide/ into a 404 so R sees "no such
  *   file" (its online behaviour for optional files) instead of a hung request.
  * - Adds Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy to every
  *   response it serves. Hosts that cannot send custom headers (GitHub Pages)
@@ -22,11 +25,14 @@ import { Router, NavigationRoute, Route } from 'workbox-routing';
 import { CacheFirst, NetworkOnly } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
+import { PYODIDE_PACKAGES_URL } from './runtime/python/version';
 
 declare let self: ServiceWorkerGlobalScope;
 
 const RUNTIME_CACHE = 'rpad-webr-runtime';
 const PACKAGE_CACHE = 'rpad-r-packages';
+const PY_RUNTIME_CACHE = 'rpad-pyodide-runtime';
+const PY_PACKAGE_CACHE = 'rpad-py-packages';
 /** Base path of the site, e.g. "/" or "/RPad/" (the worker is registered at <base>sw.js). */
 const BASE = new URL(self.registration.scope).pathname;
 
@@ -42,10 +48,13 @@ self.addEventListener('message', (event) => {
 
 const router = new Router();
 router.registerRoute(new PrecacheRoute(precache));
-router.registerRoute(new NavigationRoute(precache.createHandlerBoundToURL('index.html'), { denylist: [new RegExp(`^${BASE}webr/`)] }));
+router.registerRoute(new NavigationRoute(precache.createHandlerBoundToURL('index.html'), { denylist: [new RegExp(`^${BASE}(webr|pyodide)/`)] }));
 
 const isRuntime = ({ url }: { url: URL }) => url.origin === self.location.origin && url.pathname.startsWith(`${BASE}webr/`);
 const isPackage = ({ url }: { url: URL }) => url.hostname === 'repo.r-wasm.org';
+const isPyRuntime = ({ url }: { url: URL }) => url.origin === self.location.origin && url.pathname.startsWith(`${BASE}pyodide/`);
+/** Only the pinned release folder: every file there is immutable and listed in pyodide-lock.json. */
+const isPyPackage = ({ url }: { url: URL }) => url.href.startsWith(PYODIDE_PACKAGES_URL) || url.hostname === 'files.pythonhosted.org';
 
 const offlineMissAs404 = {
   handlerDidError: async () => new Response('', { status: 404, statusText: 'Not cached (offline)' }),
@@ -71,6 +80,30 @@ router.registerRoute(
     new CacheFirst({
       cacheName: PACKAGE_CACHE,
       plugins: [new CacheableResponsePlugin({ statuses: [0, 200] }), new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90 })],
+    }),
+  ),
+);
+
+router.registerRoute(
+  new Route(
+    isPyRuntime,
+    new CacheFirst({
+      cacheName: PY_RUNTIME_CACHE,
+      plugins: [
+        new CacheableResponsePlugin({ statuses: [0, 200] }),
+        new ExpirationPlugin({ maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 180 }),
+        offlineMissAs404,
+      ],
+    }),
+  ),
+);
+
+router.registerRoute(
+  new Route(
+    isPyPackage,
+    new CacheFirst({
+      cacheName: PY_PACKAGE_CACHE,
+      plugins: [new CacheableResponsePlugin({ statuses: [0, 200] }), new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 90 })],
     }),
   ),
 );

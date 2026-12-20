@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Lang } from '@/i18n';
-import type { ExecutionRecord, PlotRecord, Project, Script, REnvObject, VfsFile, RuntimeStatus, RuntimeInfo, PackageProgress, WorkspaceSnapshot } from '@/types';
+import type { ExecutionRecord, PlotRecord, Project, Script, REnvObject, VfsFile, RuntimeStatus, RuntimeInfo, PackageProgress, WorkspaceSnapshot, CodeLang, PyRuntimeInfo } from '@/types';
 import type { InitProgress } from '@/runtime/webr-service';
 import type { DfRef } from '@/runtime/webr-service';
 
@@ -32,9 +32,16 @@ export interface AppState {
   fontSize: number;
   symbolBar: boolean;
   showReference: boolean;
+  /** R engine downloaded and started at least once. */
   firstRunDone: boolean;
+  /** Python engine downloaded and started at least once. */
+  pyFirstRunDone: boolean;
+  /** Active language: the editor, console, panels and reference follow it. */
+  codeLang: CodeLang;
 
-  // runtime
+  // runtime (the fields below mirror the engine of the active language)
+  engineStatus: Record<CodeLang, RuntimeStatus>;
+  pyRuntimeInfo: PyRuntimeInfo | null;
   runtimeStatus: RuntimeStatus;
   runtimeProgress: InitProgress | null;
   runtimeInfo: RuntimeInfo | null;
@@ -87,7 +94,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   symbolBar: true,
   showReference: false,
   firstRunDone: false,
+  pyFirstRunDone: false,
+  codeLang: 'r',
 
+  engineStatus: { r: 'idle', python: 'idle' },
+  pyRuntimeInfo: null,
   runtimeStatus: 'idle',
   runtimeProgress: null,
   runtimeInfo: null,
@@ -137,6 +148,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       executions: s.executions.map((e) => (e.id === id ? { ...e, ...(typeof patch === 'function' ? patch(e) : patch) } : e)),
     })),
 }));
+
+/** Records without a language tag come from before Python support: they are R. */
+export function langOf(x: { lang?: CodeLang }): CodeLang {
+  return x.lang ?? 'r';
+}
 
 export function useT() {
   const lang = useAppStore((s) => s.lang);

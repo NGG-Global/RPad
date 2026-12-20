@@ -26,6 +26,7 @@ export function DataViewer({ dfRef, onClose }: { dfRef: DfRef; onClose: () => vo
   const { t } = useTranslate();
   const toast = useAppStore((s) => s.toast);
   const executions = useAppStore((s) => s.executions);
+  const isPy = useAppStore((s) => s.codeLang === 'python');
   const [meta, setMeta] = useState<DataFrameMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<{ col: string; desc: boolean } | null>(null);
@@ -210,12 +211,12 @@ export function DataViewer({ dfRef, onClose }: { dfRef: DfRef; onClose: () => vo
                       return (
                         <div
                           key={c.name}
-                          className={clsx('shrink-0 truncate border-r border-line/40 px-2 leading-8 font-mono', v.text === null && v.loaded && 'italic text-ink-3', /numeric|integer|double/.test(c.className) && 'text-right')}
+                          className={clsx('shrink-0 truncate border-r border-line/40 px-2 leading-8 font-mono', v.text === null && v.loaded && 'italic text-ink-3', /numeric|integer|double|^u?int\d*$|^float\d*$/.test(c.className) && 'text-right')}
                           style={{ width: colWidths[ci] }}
                           onDoubleClick={() => v.loaded && void copyCell(v.text)}
                           title={v.text ?? (v.loaded ? 'NA' : '')}
                         >
-                          {v.loaded ? (v.text ?? t('naValue')) : ''}
+                          {v.loaded ? (v.text ?? (isPy ? 'NaN' : t('naValue'))) : ''}
                         </div>
                       );
                     })}

@@ -22,7 +22,7 @@ export function useGeminiActions() {
     copyCode: (e: ExecutionRecord) => copy(formatCode(e)),
     copyOutput: (e: ExecutionRecord) => copy(formatOutput(e)),
     copyBoth: (e: ExecutionRecord) => copy(formatCodeAndOutput(e)),
-    copyGemini: (e: ExecutionRecord) => copy(formatGeminiContext(e, { objects: relevantObjects(e.code, env), language: lang })),
+    copyGemini: (e: ExecutionRecord) => copy(formatGeminiContext(e, { objects: relevantObjects(e.code, env, e.lang), language: lang })),
     copyMany: (execs: ExecutionRecord[]) => copy(execs.map((e) => formatCodeAndOutput(e)).join('\n----\n\n')),
     copyTranscript: async (execs: ExecutionRecord[]) => {
       const { text, truncated, included } = formatTranscript(execs);
@@ -44,9 +44,10 @@ export function useGeminiActions() {
 export function GeminiMenu() {
   const { t } = useTranslate();
   const executions = useAppStore((s) => s.executions);
+  const codeLang = useAppStore((s) => s.codeLang);
   const selected = useAppStore((s) => s.selectedExecutionIds);
   const actions = useGeminiActions();
-  const finished = executions.filter((e) => e.status === 'done' || e.status === 'error');
+  const finished = executions.filter((e) => (e.lang ?? 'r') === codeLang && (e.status === 'done' || e.status === 'error'));
   const latest = finished[finished.length - 1];
   const selectedExecs = finished.filter((e) => selected.includes(e.id));
 

@@ -14,13 +14,15 @@ export function ProjectsDialog({ open, onClose }: { open: boolean; onClose: () =
   const snapshots = useAppStore((s) => s.snapshots);
   const env = useAppStore((s) => s.env);
   const runtimeStatus = useAppStore((s) => s.runtimeStatus);
+  const isPy = useAppStore((s) => s.codeLang === 'python');
   const askConfirm = useAppStore((s) => s.askConfirm);
   const toast = useAppStore((s) => s.toast);
   const [newName, setNewName] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
-  const rReady = runtimeStatus === 'ready';
+  // Snapshots hold the R environment; in Python mode they can be viewed but not used.
+  const rReady = !isPy && runtimeStatus === 'ready';
 
   const create = async () => {
     if (!newName.trim()) return;
@@ -62,8 +64,8 @@ export function ProjectsDialog({ open, onClose }: { open: boolean; onClose: () =
         </div>
         <div>
           <div className="mb-1 text-sm font-semibold">{t('snapshot')}</div>
-          <p className="mb-2 text-xs text-ink-3">{t('unsavedRuntime')}</p>
-          <Button variant="primary" size="sm" onClick={() => void workspace.saveSnapshot()} disabled={!rReady || env.length === 0} data-testid="save-snapshot"><Camera size={14} /> {t('saveSnapshot')} ({env.length})</Button>
+          <p className="mb-2 text-xs text-ink-3">{isPy ? `${t('pyUnsavedRuntime')} ${t('pySnapshotNote')}` : t('unsavedRuntime')}</p>
+          <Button variant="primary" size="sm" onClick={() => void workspace.saveSnapshot()} disabled={!rReady || env.length === 0} data-testid="save-snapshot"><Camera size={14} /> {t('saveSnapshot')}{isPy ? '' : ` (${env.length})`}</Button>
           <ul className="mt-2 divide-y divide-line rounded-md border border-line">
             {snapshots.length === 0 && <li className="px-2 py-2 text-xs text-ink-3">{t('snapshotNone')}</li>}
             {snapshots.map((s) => (
@@ -92,6 +94,9 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
   const symbolBar = useAppStore((s) => s.symbolBar);
   const showReference = useAppStore((s) => s.showReference);
   const info = useAppStore((s) => s.runtimeInfo);
+  const pyInfo = useAppStore((s) => s.pyRuntimeInfo);
+  const codeLang = useAppStore((s) => s.codeLang);
+  const isPy = codeLang === 'python';
   const askConfirm = useAppStore((s) => s.askConfirm);
   const [usage, setUsage] = useState<string | null>(null);
   const [pkg, setPkg] = useState('');
@@ -126,21 +131,38 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={symbolBar} onChange={(e) => void workspace.setSetting('symbolBar', e.target.checked)} /> {t('symbolBar')}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={showReference} onChange={(e) => void workspace.setSetting('showReference', e.target.checked)} /> {t('showReference')}</label>
         <div>
-          <div className="mb-1 text-sm font-semibold">{t('packages')}</div>
+          <div className="mb-1 text-sm font-semibold">{t(isPy ? 'pyPackages' : 'packages')}</div>
           <div className="flex gap-2">
-            <input className={clsx(inputClass, 'ltr-code')} placeholder="dplyr" value={pkg} onChange={(e) => setPkg(e.target.value)} />
-            <Button onClick={() => { const name = pkg.trim(); if (name) { workspace.runCode(`library(${name})`, 'console'); onClose(); } setPkg(''); }} disabled={!pkg.trim() || !info}>{t('installPackage')}</Button>
+            <input className={clsx(inputClass, 'ltr-code')} placeholder={isPy ? 'seaborn' : 'dplyr'} value={pkg} onChange={(e) => setPkg(e.target.value)} data-testid="package-name" />
+            <Button
+              onClick={() => {
+                const name = pkg.trim();
+                if (name) {
+                  workspace.runCode(isPy ? `%pip install ${name}` : `library(${name})`, 'console');
+                  onClose();
+                }
+                setPkg('');
+              }}
+              disabled={!/^[A-Za-z0-9._-]+$/.test(pkg.trim()) || !(isPy ? pyInfo : info)}
+            >
+              {t(isPy ? 'pyInstallPackage' : 'installPackage')}
+            </Button>
           </div>
-          <p className="mt-1 text-xs text-ink-3">{t('installPackageHint')}</p>
+          <p className="mt-1 text-xs text-ink-3">{t(isPy ? 'pyInstallPackageHint' : 'installPackageHint')}</p>
           {packageProgress && <div className="mt-1 text-xs text-ink-3 ltr-code">{packageProgress.name}: {packageProgress.status} {packageProgress.detail ?? ''}</div>}
         </div>
         <div className="rounded-md border border-line bg-surface-2 p-3 text-xs text-ink-2">
           <div className="font-semibold text-ink">{t('about')}</div>
-          {info ? <div className="ltr-code">{t('runtimeInfo', { webr: info.webrVersion, r: info.rVersion, channel: info.channel })}</div> : <div>—</div>}
+          {info ? <div className="ltr-code">{t('runtimeInfo', { webr: info.webrVersion, r: info.rVersion, channel: info.channel })}</div> : <div>R: —</div>}
+          {pyInfo ? <div className="ltr-code" data-testid="py-runtime-info">{t('pyRuntimeInfo', { pyodide: pyInfo.pyodideVersion, python: pyInfo.pythonVersion })}</div> : <div>Python: —</div>}
           <div className="mt-1">{t('channelNote')}</div>
+          {pyInfo && !pyInfo.canInterrupt && <div className="mt-1">{t('pyInterruptNote')}</div>}
           {usage && <div className="mt-1">{usage}</div>}
           <div className="mt-1">{t('storageWarning')}</div>
-          <Button size="sm" variant="danger" className="mt-2" onClick={async () => { if (await askConfirm({ title: t('restartR'), body: t('restartRConfirm'), danger: true })) await workspace.restartRuntime(); }}>{t('restartR')}</Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" variant="danger" onClick={async () => { if (await askConfirm({ title: t('restartR'), body: t('restartRConfirm'), danger: true })) await workspace.restartRuntime('r'); }} disabled={!info}>{t('restartR')}</Button>
+            <Button size="sm" variant="danger" onClick={async () => { if (await askConfirm({ title: t('restartPython'), body: t('restartPythonConfirm'), danger: true })) await workspace.restartRuntime('python'); }} disabled={!pyInfo} data-testid="restart-python">{t('restartPython')}</Button>
+          </div>
         </div>
       </div>
     </Dialog>

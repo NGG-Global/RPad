@@ -16,6 +16,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run test:r
+      - run: npm run test:py
       - run: npm run build
       - run: npm run build:pages
       - run: npx playwright install --with-deps chromium

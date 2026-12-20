@@ -1,13 +1,14 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { AlertTriangle, ChevronDown, ChevronUp, ClipboardCopy, Eraser, Image as ImageIcon, MoreHorizontal, Send, Sparkles, Square, CheckSquare, XCircle, Loader2 } from 'lucide-react';
-import { useAppStore } from '@/store/app-store';
+import { useAppStore, langOf } from '@/store/app-store';
 import { workspace } from '@/runtime/workspace';
 import { useTranslate } from '@/hooks/useTranslate';
 import { IconButton, Menu, MenuItem, MenuSeparator, EmptyState } from './ui';
 import { useGeminiActions } from './GeminiMenu';
 import type { ExecutionRecord, OutputChunk } from '@/types';
 import { missingFunctionPackage } from '@/course/package-functions';
+import { pythonErrorHint } from '@/course/py-hints';
 
 const COLLAPSE_LINES = 40;
 
@@ -32,7 +33,10 @@ const ExecutionView = memo(function ExecutionView({ exec, selected, onToggleSele
   const hasError = exec.output.some((c) => c.kind === 'error');
   const hasWarning = exec.output.some((c) => c.kind === 'warning');
   const execPlots = plots.filter((p) => exec.plotIds.includes(p.id));
-  const missing = useMemo(() => (hasError ? missingFunctionPackage(exec.output.filter((c) => c.kind === 'error').map((c) => c.text).join('\n')) : null), [exec.output, hasError]);
+  const isPy = langOf(exec) === 'python';
+  const errorText = useMemo(() => (hasError ? exec.output.filter((c) => c.kind === 'error').map((c) => c.text).join('\n') : ''), [exec.output, hasError]);
+  const missing = useMemo(() => (errorText && !isPy ? missingFunctionPackage(errorText) : null), [errorText, isPy]);
+  const pyHint = useMemo(() => (errorText && isPy ? pythonErrorHint(errorText) : null), [errorText, isPy]);
 
   return (
     <div className={clsx('group border-b border-line/70 px-2 py-1.5', selected && 'bg-accent-soft/60')} data-testid="execution" data-status={exec.status}>
@@ -42,7 +46,7 @@ const ExecutionView = memo(function ExecutionView({ exec, selected, onToggleSele
         </button>
         <div className="min-w-0 flex-1">
           <pre className="console-pre ltr-code text-accent" data-testid="exec-code">
-            {exec.code.split('\n').map((l, i) => `${i === 0 ? '> ' : '+ '}${l}`).join('\n')}
+            {exec.code.split('\n').map((l, i) => `${i === 0 ? (isPy ? '>>> ' : '> ') : isPy ? '... ' : '+ '}${l}`).join('\n')}
           </pre>
           {exec.status === 'queued' && <div className="text-xs text-ink-3">{t('queued')}</div>}
           {exec.status === 'running' && <div className="flex items-center gap-1 text-xs text-ink-3"><Loader2 size={12} className="animate-spin" /> {t('busy')}</div>}
@@ -61,6 +65,18 @@ const ExecutionView = memo(function ExecutionView({ exec, selected, onToggleSele
               </button>
             </div>
           )}
+          {pyHint && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-warn/40 bg-warn/10 px-2 py-1.5 text-xs" data-testid="package-hint">
+              <span>
+                {pyHint.kind === 'colab' ? t('pyColabHint') : pyHint.kind === 'module' ? t('pyMissingModuleHint', { mod: pyHint.module }) : t('pyMissingImportHint', { name: pyHint.name })}
+              </span>
+              {pyHint.kind !== 'colab' && (
+                <button type="button" className="rounded bg-surface px-2 py-1 font-mono text-accent ltr-code" onClick={() => workspace.runCode(pyHint.command, 'console')}>
+                  {pyHint.command}
+                </button>
+              )}
+            </div>
+          )}
           {collapsible && (
             <button type="button" className="mt-1 flex items-center gap-1 text-xs text-accent" onClick={() => setExpanded((e) => !e)}>
               {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -71,7 +87,7 @@ const ExecutionView = memo(function ExecutionView({ exec, selected, onToggleSele
             <div className="mt-1 flex flex-wrap gap-2" dir="ltr">
               {execPlots.map((p) => (
                 <button key={p.id} type="button" className="overflow-hidden rounded-md border border-line bg-white" onClick={() => set({ activePlotId: p.id, sidePanel: 'plots', portraitTab: 'plots' })} title={t('plots')}>
-                  <img src={p.url} alt="R plot" className="h-28 w-auto object-contain" loading="lazy" />
+                  <img src={p.url} alt={isPy ? 'Python plot' : 'R plot'} className="h-28 w-auto object-contain" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -106,7 +122,10 @@ const ExecutionView = memo(function ExecutionView({ exec, selected, onToggleSele
 
 export function ConsolePanel() {
   const { t } = useTranslate();
-  const executions = useAppStore((s) => s.executions);
+  const allExecutions = useAppStore((s) => s.executions);
+  const codeLang = useAppStore((s) => s.codeLang);
+  const isPy = codeLang === 'python';
+  const executions = useMemo(() => allExecutions.filter((e) => langOf(e) === codeLang), [allExecutions, codeLang]);
   const selected = useAppStore((s) => s.selectedExecutionIds);
   const history = useAppStore((s) => s.consoleHistory);
   const runtimeStatus = useAppStore((s) => s.runtimeStatus);
@@ -189,14 +208,14 @@ export function ConsolePanel() {
         )}
       </div>
       <div className="flex items-end gap-1 border-t border-line px-2 py-1.5" dir="ltr">
-        <span className="pb-2 font-mono text-sm text-accent">&gt;</span>
+        <span className="pb-2 font-mono text-sm text-accent">{isPy ? '>>>' : '>'}</span>
         <textarea
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={onKey}
           rows={1}
-          placeholder={t('consolePlaceholder')}
+          placeholder={t(isPy ? 'pyConsolePlaceholder' : 'consolePlaceholder')}
           aria-label={t('console')}
           autoCapitalize="off"
           autoCorrect="off"

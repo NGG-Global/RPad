@@ -14,7 +14,14 @@ export function TopBar() {
   const project = useAppStore((s) => s.project);
   const status = useAppStore((s) => s.runtimeStatus);
   const progress = useAppStore((s) => s.runtimeProgress);
-  const info = useAppStore((s) => s.runtimeInfo);
+  const codeLang = useAppStore((s) => s.codeLang);
+  const rInfo = useAppStore((s) => s.runtimeInfo);
+  const pyInfo = useAppStore((s) => s.pyRuntimeInfo);
+  const isPy = codeLang === 'python';
+  const canInterrupt = isPy ? pyInfo?.canInterrupt : rInfo?.canInterrupt;
+  const infoTitle = isPy
+    ? pyInfo ? t('pyRuntimeInfo', { pyodide: pyInfo.pyodideVersion, python: pyInfo.pythonVersion }) : undefined
+    : rInfo ? t('runtimeInfo', { webr: rInfo.webrVersion, r: rInfo.rVersion, channel: rInfo.channel }) : undefined;
   const pkg = useAppStore((s) => s.packageProgress);
   const queueLength = useAppStore((s) => s.queueLength);
   const showReference = useAppStore((s) => s.showReference);
@@ -25,8 +32,15 @@ export function TopBar() {
   let statusIcon = <CircleCheck size={15} className="text-ok" />;
   if (status === 'loading') {
     statusIcon = <Loader2 size={15} className="animate-spin text-accent" />;
-    statusText = progress?.phase === 'download' && progress.total ? t('downloadingEngine', { loaded: formatBytes(progress.loaded ?? 0), total: formatBytes(progress.total) }) : progress?.phase === 'prelude' ? t('preparingEngine') : progress?.phase === 'start' ? t('startingEngine') : t('loadingEngine');
-  } else if (status === 'installing') {
+    statusText =
+      progress?.phase === 'download' && progress.total
+        ? t(isPy ? 'pyDownloadingEngine' : 'downloadingEngine', { loaded: formatBytes(progress.loaded ?? 0), total: formatBytes(progress.total) })
+        : progress?.phase === 'prelude'
+          ? t('preparingEngine')
+          : progress?.phase === 'start'
+            ? t(isPy ? 'pyStartingEngine' : 'startingEngine')
+            : t(isPy ? 'pyLoadingEngine' : 'loadingEngine');
+  } else if (status === 'installing' || (status === 'busy' && isPy && pkg?.status === 'downloading')) {
     statusIcon = <Download size={15} className="pulse text-accent" />;
     statusText = pkg ? t('packageInstalling', { name: pkg.name }) : t('installing');
   } else if (status === 'busy') {
@@ -49,13 +63,14 @@ export function TopBar() {
         <span className="truncate text-sm font-semibold">{project?.name ?? t('appName')}</span>
         <ChevronDown size={14} className="shrink-0 text-ink-3" />
       </button>
-      <div className={clsx('flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs', status === 'error' ? 'text-err' : 'text-ink-2')} title={info ? t('runtimeInfo', { webr: info.webrVersion, r: info.rVersion, channel: info.channel }) : undefined} data-testid="runtime-status" data-status={status}>
+      <LangSwitch />
+      <div className={clsx('flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs', status === 'error' ? 'text-err' : 'text-ink-2')} title={infoTitle} data-testid="runtime-status" data-status={status} data-lang={codeLang}>
         {statusIcon}
         <span className="truncate">{statusText}</span>
         {pkg?.status === 'downloading' && pkg.detail && <span className="hidden truncate text-ink-3 md:inline ltr-code">· {pkg.detail}</span>}
       </div>
       {(status === 'busy' || status === 'installing') && (
-        <Button size="sm" variant="danger" onClick={() => { workspace.interrupt(); workspace.queue.cancelAllPending(); }} title={info?.canInterrupt ? t('stop') : t('stopUnavailable')} data-testid="stop-button">
+        <Button size="sm" variant="danger" onClick={() => { workspace.queue.cancelAllPending(); void workspace.interrupt(); }} title={canInterrupt ? t('stop') : isPy ? t('pyInterruptNote') : t('stopUnavailable')} data-testid="stop-button">
           <Square size={13} /> {t('stop')}
         </Button>
       )}
@@ -67,5 +82,39 @@ export function TopBar() {
       <ProjectsDialog open={projectsOpen} onClose={() => setProjectsOpen(false)} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </header>
+  );
+}
+
+/** Segmented R / Python switch. Each language keeps its own engine, scripts, console and plots. */
+function LangSwitch() {
+  const { t } = useTranslate();
+  const codeLang = useAppStore((s) => s.codeLang);
+  const engineStatus = useAppStore((s) => s.engineStatus);
+  const options = [
+    { lang: 'r' as const, label: t('langR'), title: t('switchToR') },
+    { lang: 'python' as const, label: t('langPython'), title: t('switchToPython') },
+  ];
+  return (
+    <div role="radiogroup" aria-label={t('codeLanguage')} className="flex shrink-0 items-center rounded-lg border border-line bg-surface p-0.5" dir="ltr" data-testid="lang-switch">
+      {options.map((o) => {
+        const active = codeLang === o.lang;
+        const st = engineStatus[o.lang];
+        return (
+          <button
+            key={o.lang}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={o.title}
+            onClick={() => void workspace.setCodeLang(o.lang)}
+            className={clsx('tap relative flex min-h-[34px] items-center gap-1 rounded-md px-3 text-sm font-semibold transition-colors', active ? 'bg-accent text-white' : 'text-ink-2 hover:bg-surface-3')}
+            data-testid={`lang-switch-${o.lang}`}
+          >
+            {o.label}
+            {!active && (st === 'busy' || st === 'loading' || st === 'installing') && <Loader2 size={12} className="animate-spin" aria-hidden />}
+          </button>
+        );
+      })}
+    </div>
   );
 }

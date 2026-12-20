@@ -25,3 +25,36 @@ test('runs R, dplyr and plotting offline after one online session', async ({ pag
   await expect(offline.locator('img')).toHaveCount(2);
   await context.setOffline(false);
 });
+
+test('runs Python, pandas and matplotlib offline after one online session', async ({ page, context }) => {
+  test.setTimeout(400_000);
+  await bootApp(page);
+  await page.getByTestId('lang-switch-python').click();
+  await page.getByTestId('first-run-start').click();
+  const status = page.getByTestId('runtime-status');
+  await expect(status).toHaveAttribute('data-lang', 'python');
+  await expect(status).toHaveAttribute('data-status', 'ready', { timeout: 240_000 });
+  const code = 'import pandas as pd\nimport matplotlib.pyplot as plt\ndf = pd.DataFrame({"g": ["a", "b", "a"], "v": [1, 2, 3]})\nprint(df.groupby("g")["v"].sum())\nplt.plot([1, 2, 3])\nplt.show()';
+  await page.evaluate(async (c) => {
+    await (globalThis as unknown as { __rpad: { runCode: (code: string, source: string) => Promise<unknown> } }).__rpad.runCode(c, 'script');
+  }, code);
+  const online = page.getByTestId('execution').last();
+  await expect(online).toHaveAttribute('data-status', 'done', { timeout: 180_000 });
+  await expect(online.locator('img')).toHaveCount(1);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 });
+  await page.waitForFunction(async () => (await (await caches.open('rpad-py-packages')).keys()).length >= 5, null, { timeout: 60_000 });
+
+  await context.setOffline(true);
+  await page.reload();
+  // The language choice is remembered, so the Python engine starts by itself.
+  await expect(status).toHaveAttribute('data-lang', 'python');
+  await expect(status).toHaveAttribute('data-status', 'ready', { timeout: 120_000 });
+  await page.evaluate(async (c) => {
+    await (globalThis as unknown as { __rpad: { runCode: (code: string, source: string) => Promise<unknown> } }).__rpad.runCode(c, 'script');
+  }, code);
+  const offline = page.getByTestId('execution').last();
+  await expect(offline).toHaveAttribute('data-status', 'done', { timeout: 120_000 });
+  await expect(offline.getByTestId('exec-output')).toContainText('a    4');
+  await expect(offline.locator('img')).toHaveCount(1);
+  await context.setOffline(false);
+});

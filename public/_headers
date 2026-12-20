@@ -1,6 +1,6 @@
 # Cloudflare Pages headers.
-# COOP + COEP make the app cross-origin isolated so WebR can use the
-# SharedArrayBuffer channel (required for interrupting running R code).
+# COOP + COEP make the app cross-origin isolated so WebR and Pyodide can use a
+# SharedArrayBuffer (required for interrupting running R and Python code).
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
@@ -8,6 +8,9 @@
   X-Content-Type-Options: nosniff
 
 /webr/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/pyodide/*
   Cache-Control: public, max-age=31536000, immutable
 
 /sw.js

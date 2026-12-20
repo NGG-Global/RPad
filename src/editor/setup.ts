@@ -3,11 +3,14 @@ import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLi
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches, search } from '@codemirror/search';
 import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { StreamLanguage, type StreamParser, bracketMatching, indentOnInput, syntaxHighlighting, HighlightStyle, foldGutter, foldKeymap } from '@codemirror/language';
+import { StreamLanguage, type StreamParser, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting, HighlightStyle, foldGutter, foldKeymap } from '@codemirror/language';
 import { r } from '@codemirror/legacy-modes/mode/r';
+import { python } from '@codemirror/legacy-modes/mode/python';
 import { tags } from '@lezer/highlight';
+import type { CodeLang } from '@/types';
 
 export const rLanguage = StreamLanguage.define(r as unknown as StreamParser<unknown>);
+export const pythonLanguage = StreamLanguage.define(python as unknown as StreamParser<unknown>);
 
 const highlight = HighlightStyle.define([
   { tag: tags.keyword, class: 'tok-keyword' },
@@ -29,6 +32,35 @@ const R_WORDS = [
   'dir', 'getwd', 'read.csv', 'write.csv', 'save', 'load', 'View', 'str', 'is.na', 'na.rm', 'TRUE', 'FALSE', 'NULL', 'NA', 'function', 'return', 'if', 'else', 'for', 'while',
   'paste', 'paste0', 'round', 'sum', 'abs', 'sqrt', 'exp', 'log', 'ifelse', 'rep', 'which', 'nchar', 'matrix', 'rbind', 'cbind', 'apply', 'lapply', 'sapply', 'lm', 'glm', 'predict', 'AIC',
 ];
+
+/** Names from the course's Python command list (commands.html) and the Python book. */
+const PY_WORDS = [
+  'print', 'type', 'len', 'range', 'list', 'dict', 'int', 'float', 'str', 'bool', 'round', 'sum', 'min', 'max', 'abs', 'sorted', 'enumerate', 'zip',
+  'append', 'True', 'False', 'None', 'and', 'or', 'not', 'in', 'is', 'def', 'return', 'if', 'elif', 'else', 'for', 'while', 'import', 'from', 'as',
+  'np', 'pd', 'plt', 'sns', 'smf', 'array', 'arange', 'linspace', 'zeros', 'ones', 'random', 'normal', 'uniform', 'binomial', 'choice', 'seed',
+  'column_stack', 'hstack', 'vstack', 'concatenate', 'reshape', 'where', 'nan', 'shape', 'axis', 'mean', 'std', 'median', 'describe', 'corr',
+  'DataFrame', 'Series', 'read_csv', 'to_csv', 'Categorical', 'astype', 'cat', 'categories', 'codes', 'columns', 'iloc', 'loc', 'drop',
+  'reset_index', 'rename', 'pop', 'groupby', 'agg', 'value_counts', 'unique', 'isna', 'dropna', 'fillna', 'crosstab', 'head', 'tail',
+  'plot', 'hist', 'scatter', 'boxplot', 'xlabel', 'ylabel', 'title', 'xlim', 'ylim', 'text', 'show', 'subplots', 'suptitle', 'tight_layout',
+  'savefig', 'set_title', 'set_xlabel', 'set_ylabel', 'set_ylim', 'figsize', 'regplot', 'barplot', 'LinearRegression', 'fit', 'predict',
+  'intercept_', 'coef_', 'ols', 'summary', 'index', 'observed', 'errorbar', 'hue', 'data',
+];
+
+function wordCompletions(words: string[], identifier: RegExp, assignment: RegExp) {
+  return (context: CompletionContext): CompletionResult | null => {
+    const word = context.matchBefore(identifier);
+    if (!word || (word.from === word.to && !context.explicit)) return null;
+    const doc = context.state.doc.toString();
+    const names = new Set<string>(words);
+    for (const m of doc.matchAll(assignment)) names.add(m[1]);
+    const envNames = (globalThis as { __rpadEnvNames?: string[] }).__rpadEnvNames ?? [];
+    for (const n of envNames) names.add(n);
+    const options = [...names].filter((n) => n !== word.text).map((label) => ({ label, type: words.includes(label) ? 'function' : 'variable' }));
+    return { from: word.from, options, validFor: /^[A-Za-z0-9._]*$/ };
+  };
+}
+
+const pyCompletions = wordCompletions(PY_WORDS, /[A-Za-z_][A-Za-z0-9_]*/, /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)/gm);
 
 function rCompletions(context: CompletionContext): CompletionResult | null {
   const word = context.matchBefore(/[A-Za-z._][A-Za-z0-9._]*/);
@@ -53,7 +85,8 @@ export interface EditorCommands {
 export const fontCompartment = new Compartment();
 export const readOnlyCompartment = new Compartment();
 
-export function createEditorState(doc: string, commands: EditorCommands, onChange: (doc: string) => void, extra: Extension[] = []): EditorState {
+export function createEditorState(doc: string, commands: EditorCommands, onChange: (doc: string) => void, extra: Extension[] = [], lang: CodeLang = 'r'): EditorState {
+  const isPy = lang === 'python';
   const runKeys = keymap.of([
     { key: 'Mod-Enter', run: () => (commands.runLine(), true) },
     { key: 'Shift-Enter', run: () => (commands.runLineAndAdvance(), true) },
@@ -75,20 +108,20 @@ export function createEditorState(doc: string, commands: EditorCommands, onChang
       indentOnInput(),
       bracketMatching(),
       closeBrackets(),
-      autocompletion({ override: [rCompletions], activateOnTyping: false }),
+      autocompletion({ override: [isPy ? pyCompletions : rCompletions], activateOnTyping: false }),
       rectangularSelection(),
       crosshairCursor(),
       highlightActiveLine(),
       highlightSelectionMatches(),
       search({ top: true }),
       syntaxHighlighting(highlight),
-      rLanguage,
+      isPy ? [pythonLanguage, indentUnit.of('    ')] : rLanguage,
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
       EditorView.lineWrapping,
       EditorView.updateListener.of((u) => {
         if (u.docChanged) onChange(u.state.doc.toString());
       }),
-      EditorView.contentAttributes.of({ dir: 'ltr', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'R script editor' }),
+      EditorView.contentAttributes.of({ dir: 'ltr', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': isPy ? 'Python script editor' : 'R script editor' }),
       fontCompartment.of([]),
       readOnlyCompartment.of([]),
       ...extra,

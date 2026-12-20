@@ -13,7 +13,8 @@ export interface RefEntry {
   example: string;
   /** Course unit id, e.g. "4.5" */
   unit: string;
-  week: 1 | 2 | 3;
+  /** Course week in which the unit is taught. */
+  week: number;
   /** Relative link on the course site. */
   link: string;
   note?: string;
@@ -23,7 +24,7 @@ export interface RefTopic {
   id: string;
   titleHe: string;
   titleEn: string;
-  week: 1 | 2 | 3;
+  week: number;
   entries: RefEntry[];
 }
 

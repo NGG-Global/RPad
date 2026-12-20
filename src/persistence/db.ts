@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Project, Script, StoredFile, StoredPlot, WorkspaceSnapshot, ExecutionRecord } from '@/types';
+import type { Project, Script, StoredFile, StoredPlot, WorkspaceSnapshot, ExecutionRecord, CodeLang } from '@/types';
 
 interface RPadDB extends DBSchema {
   projects: { key: string; value: Project; indexes: { byUpdated: number } };
@@ -111,10 +111,11 @@ export const repo = {
   async deletePlot(id: string) {
     await (await getDb()).delete('plots', id);
   },
-  async clearPlots(projectId: string) {
+  /** Delete the project's plots; with `lang`, only the plots of that language (records without one are R). */
+  async clearPlots(projectId: string, lang?: CodeLang) {
     const db = await getDb();
-    const keys = await db.getAllKeysFromIndex('plots', 'byProject', projectId);
-    for (const k of keys) await db.delete('plots', k);
+    const all = await db.getAllFromIndex('plots', 'byProject', projectId);
+    for (const p of all) if (!lang || (p.lang ?? 'r') === lang) await db.delete('plots', p.id);
   },
 
   async listSnapshots(projectId: string): Promise<WorkspaceSnapshot[]> {
@@ -149,10 +150,11 @@ export const repo = {
       for (const old of all.slice(0, all.length - LIMITS.maxExecutionsPerProject)) await db.delete('executions', old.id);
     }
   },
-  async clearExecutions(projectId: string) {
+  /** Delete the project's console history; with `lang`, only that language's executions. */
+  async clearExecutions(projectId: string, lang?: CodeLang) {
     const db = await getDb();
-    const keys = await db.getAllKeysFromIndex('executions', 'byProject', projectId);
-    for (const k of keys) await db.delete('executions', k);
+    const all = await db.getAllFromIndex('executions', 'byProject', projectId);
+    for (const e of all) if (!lang || (e.lang ?? 'r') === lang) await db.delete('executions', e.id);
   },
 
   async getSetting<T>(key: string, fallback: T): Promise<T> {

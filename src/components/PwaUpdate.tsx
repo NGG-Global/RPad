@@ -10,7 +10,7 @@ const RELOAD_KEY = 'rpad.coi-reload';
  * Service-worker registration, update banner, and the cross-origin isolation
  * bootstrap for hosts without custom headers (GitHub Pages): the worker adds
  * COOP/COEP to the responses it serves, so once it controls the page we reload
- * a single time before the R engine starts to obtain an isolated page.
+ * a single time before either engine starts to obtain an isolated page.
  */
 export function PwaUpdate() {
   const { t } = useTranslate();
@@ -21,8 +21,9 @@ export function PwaUpdate() {
     if (crossOriginIsolated) return;
     const maybeReload = () => {
       if (crossOriginIsolated || !navigator.serviceWorker.controller) return;
-      const status = useAppStore.getState().runtimeStatus;
-      if (status !== 'idle') return; // never interrupt an engine that is already starting
+      const { engineStatus } = useAppStore.getState();
+      // Never interrupt an engine (R or Python) that is already starting.
+      if (engineStatus.r !== 'idle' || engineStatus.python !== 'idle') return;
       try {
         if (sessionStorage.getItem(RELOAD_KEY)) return; // one attempt per session
         sessionStorage.setItem(RELOAD_KEY, '1');
